@@ -1,111 +1,118 @@
 import pygame
 import random
 import sys
-import math
 
 # ========================= CONFIG =========================
 pygame.init()
 WIDTH, HEIGHT = 1000, 700
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Star Fox Python - Pseudo 3D Rail Shooter")
+pygame.display.set_caption("Star Fox Python - 8-BIT Edition")
 clock = pygame.time.Clock()
 FPS = 60
 
-# Colors
+# 8-BIT Limited Color Palette
 BLACK = (0, 0, 0)
 WHITE = (255, 255, 255)
-RED = (255, 50, 50)
-GREEN = (50, 255, 50)
-BLUE = (50, 100, 255)
-YELLOW = (255, 220, 0)
+RED = (255, 0, 0)
+GREEN = (0, 255, 0)
+BLUE = (0, 100, 255)
+YELLOW = (255, 255, 0)
+PURPLE = (180, 0, 255)
+CYAN = (0, 255, 255)
+GRAY = (100, 100, 100)
 
 # Player
 player_x = WIDTH // 2
 player_y = HEIGHT - 120
 player_speed = 8
-player_size = 40
 
 # Game variables
 score = 0
 health = 100
 game_over = False
-score_multiplier = 1
 
 # Lists
 lasers = []
 enemies = []
-particles = []  # For explosions
+particles = []
 
-font = pygame.font.SysFont("Arial", 36)
-big_font = pygame.font.SysFont("Arial", 72)
+font = pygame.font.SysFont("Courier", 28, bold=True)  # Retro font feel
+big_font = pygame.font.SysFont("Courier", 64, bold=True)
 
 # ========================= STARFIELD =========================
 stars = []
-for _ in range(200):
+for _ in range(150):  # Fewer stars for retro feel
     stars.append([random.randint(0, WIDTH),
                   random.randint(0, HEIGHT),
-                  random.uniform(1, 4)])  # speed
+                  random.randint(1, 3)])  # Integer speeds
 
 
 # ========================= CLASSES =========================
 class Enemy:
     def __init__(self, x, z):
-        self.x = x  # screen x
-        self.z = z  # depth (distance)
-        self.size = 30
+        self.x = x
+        self.z = z
+        self.size = 28
         self.health = 2
-        self.speed = 3.5
+        self.speed = 3.8
 
     def update(self):
         self.z -= self.speed
-        # Project to screen
-        scale = 400 / (self.z + 400)
+        scale = 380 / (self.z + 380)
         self.screen_x = self.x * scale + WIDTH // 2
-        self.screen_y = HEIGHT // 2 - 100 + (self.z * 0.3)
-        self.screen_size = self.size * scale
+        self.screen_y = HEIGHT // 2 - 80 + (self.z * 0.25)
+        self.screen_size = int(self.size * scale)
 
     def draw(self):
-        scale = 400 / (self.z + 400)
-        color = (255, 100 + int(100 * (1 - scale)), 50)
+        scale = 380 / (self.z + 380)
+        sz = int(self.size * scale)
+        sx, sy = int(self.screen_x), int(self.screen_y)
+
+        # Simple 8-bit enemy (triangle + details)
+        color = RED if scale > 0.7 else PURPLE
+        # Body
         pygame.draw.polygon(screen, color, [
-            (self.screen_x, self.screen_y - self.screen_size),
-            (self.screen_x - self.screen_size, self.screen_y + self.screen_size),
-            (self.screen_x + self.screen_size, self.screen_y + self.screen_size)
+            (sx, sy - sz),
+            (sx - sz, sy + sz),
+            (sx + sz, sy + sz)
         ])
+        # Cockpit
+        pygame.draw.rect(screen, CYAN, (sx - 6, sy - sz // 2, 12, 10))
 
 
 class Laser:
     def __init__(self, x, y):
         self.x = x
         self.y = y
-        self.speed = 15
+        self.speed = 16
 
     def update(self):
         self.y -= self.speed
 
     def draw(self):
-        pygame.draw.line(screen, YELLOW, (self.x - 4, self.y), (self.x - 4, self.y - 25), 6)
-        pygame.draw.line(screen, WHITE, (self.x, self.y), (self.x, self.y - 30), 3)
+        # Blocky 8-bit laser
+        pygame.draw.rect(screen, YELLOW, (self.x - 5, self.y - 28, 10, 32))
+        pygame.draw.rect(screen, WHITE, (self.x - 2, self.y - 32, 4, 36))
 
 
 # ========================= FUNCTIONS =========================
 def create_explosion(x, y):
-    for _ in range(25):
+    for _ in range(18):  # Fewer particles
         particles.append({
             'x': x,
             'y': y,
-            'vx': random.uniform(-6, 6),
-            'vy': random.uniform(-6, 6),
-            'life': random.randint(20, 40),
-            'color': random.choice([YELLOW, RED, WHITE])
+            'vx': random.uniform(-5, 5),
+            'vy': random.uniform(-5, 5),
+            'life': random.randint(15, 30),
+            'color': random.choice([YELLOW, RED, WHITE, CYAN])
         })
 
 
 def draw_hud():
-    score_text = font.render(f"SCORE: {score}", True, WHITE)
-    health_text = font.render(f"HULL: {health}%", True, GREEN if health > 30 else RED)
-    screen.blit(score_text, (20, 20))
-    screen.blit(health_text, (WIDTH - 220, 20))
+    score_text = font.render(f"SCORE {score:06d}", True, WHITE)
+    health_text = font.render(f"HULL {health}%", True, GREEN if health > 30 else RED)
+    screen.blit(score_text, (20, 15))
+    screen.blit(health_text, (WIDTH - 180, 15))
 
 
 # ========================= MAIN LOOP =========================
@@ -121,7 +128,6 @@ while running:
 
         if event.type == pygame.KEYDOWN and game_over:
             if event.key == pygame.K_r:
-                # Restart
                 score = 0
                 health = 100
                 enemies.clear()
@@ -132,9 +138,9 @@ while running:
     if game_over:
         screen.fill(BLACK)
         go_text = big_font.render("MISSION FAILED", True, RED)
-        restart = font.render("Press R to Restart", True, WHITE)
-        final_score = font.render(f"Final Score: {score}", True, YELLOW)
-        screen.blit(go_text, (WIDTH // 2 - go_text.get_width() // 2, 200))
+        restart = font.render("PRESS R TO RESTART", True, WHITE)
+        final_score = font.render(f"FINAL SCORE {score:06d}", True, YELLOW)
+        screen.blit(go_text, (WIDTH // 2 - go_text.get_width() // 2, 220))
         screen.blit(final_score, (WIDTH // 2 - final_score.get_width() // 2, 320))
         screen.blit(restart, (WIDTH // 2 - restart.get_width() // 2, 400))
         pygame.display.flip()
@@ -155,19 +161,19 @@ while running:
     player_x = max(80, min(WIDTH - 80, player_x))
     player_y = max(HEIGHT // 2, min(HEIGHT - 80, player_y))
 
-    # Shooting
-    if keys[pygame.K_SPACE] and current_time % 120 < 20:  # auto-fire feel
-        lasers.append(Laser(player_x - 12, player_y - 20))
-        lasers.append(Laser(player_x + 12, player_y - 20))
+    # Shooting (auto-fire)
+    if keys[pygame.K_SPACE] and current_time % 110 < 25:
+        lasers.append(Laser(player_x - 14, player_y - 22))
+        lasers.append(Laser(player_x + 14, player_y - 22))
 
     # Spawn enemies
-    if current_time - spawn_timer > 800:
+    if current_time - spawn_timer > 750:
         spawn_timer = current_time
-        if random.random() < 0.85:
-            x_offset = random.randint(-300, 300)
-            enemies.append(Enemy(x_offset, 800))
+        if random.random() < 0.8:
+            x_offset = random.randint(-280, 280)
+            enemies.append(Enemy(x_offset, 820))
 
-    # Update stars (scrolling forward effect)
+    # Update stars
     for star in stars:
         star[1] += star[2]
         if star[1] > HEIGHT:
@@ -177,19 +183,19 @@ while running:
     # Update lasers
     for laser in lasers[:]:
         laser.update()
-        if laser.y < 0:
+        if laser.y < -40:
             lasers.remove(laser)
 
     # Update enemies
     for enemy in enemies[:]:
         enemy.update()
-        if enemy.z < -100:
+        if enemy.z < -120:
             enemies.remove(enemy)
             continue
 
-        # Collision with player
-        if abs(enemy.screen_x - player_x) < enemy.screen_size + 25 and \
-                abs(enemy.screen_y - player_y) < enemy.screen_size + 30:
+        # Player collision
+        if abs(enemy.screen_x - player_x) < enemy.screen_size + 22 and \
+                abs(enemy.screen_y - player_y) < enemy.screen_size + 28:
             health -= 25
             create_explosion(enemy.screen_x, enemy.screen_y)
             enemies.remove(enemy)
@@ -197,11 +203,11 @@ while running:
                 game_over = True
                 create_explosion(player_x, player_y)
 
-    # Laser vs Enemy collision
+    # Laser vs Enemy
     for laser in lasers[:]:
         for enemy in enemies[:]:
-            if abs(laser.x - enemy.screen_x) < enemy.screen_size + 8 and \
-                    abs(laser.y - enemy.screen_y) < enemy.screen_size + 15:
+            if abs(laser.x - enemy.screen_x) < enemy.screen_size + 10 and \
+                    abs(laser.y - enemy.screen_y) < enemy.screen_size + 18:
                 enemy.health -= 1
                 if enemy.health <= 0:
                     score += 100
@@ -216,18 +222,18 @@ while running:
         p['x'] += p['vx']
         p['y'] += p['vy']
         p['life'] -= 1
-        p['vx'] *= 0.98
-        p['vy'] *= 0.98
+        p['vx'] *= 0.97
+        p['vy'] *= 0.97
         if p['life'] <= 0:
             particles.remove(p)
 
     # ===================== DRAW =====================
-    screen.fill((5, 0, 20))  # Deep space
+    screen.fill((10, 0, 30))  # Deep retro purple space
 
-    # Draw stars
+    # Draw stars (blocky)
     for star in stars:
         size = 1 if star[2] < 2 else 2
-        pygame.draw.circle(screen, WHITE, (int(star[0]), int(star[1])), size)
+        pygame.draw.rect(screen, WHITE, (int(star[0]), int(star[1]), size, size))
 
     # Draw enemies
     for enemy in enemies:
@@ -237,27 +243,37 @@ while running:
     for laser in lasers:
         laser.draw()
 
-    # Draw player (Arwing style)
+    # Draw player - Simple 8-bit Arwing
+    px, py = int(player_x), int(player_y)
+    # Main body
     pygame.draw.polygon(screen, BLUE, [
-        (player_x, player_y - 35),
-        (player_x - 28, player_y + 25),
-        (player_x - 12, player_y + 15),
-        (player_x + 12, player_y + 15),
-        (player_x + 28, player_y + 25)
+        (px, py - 32),
+        (px - 26, py + 22),
+        (px + 26, py + 22)
     ])
-    pygame.draw.polygon(screen, WHITE, [
-        (player_x, player_y - 35),
-        (player_x - 28, player_y + 25),
-        (player_x + 28, player_y + 25)
-    ], 3)
+    # Wings
+    pygame.draw.polygon(screen, BLUE, [
+        (px - 26, py + 22),
+        (px - 38, py + 34),
+        (px - 12, py + 18)
+    ])
+    pygame.draw.polygon(screen, BLUE, [
+        (px + 26, py + 22),
+        (px + 38, py + 34),
+        (px + 12, py + 18)
+    ])
+    # Cockpit
+    pygame.draw.rect(screen, CYAN, (px - 8, py - 22, 16, 14))
+    # Highlights
+    pygame.draw.line(screen, WHITE, (px - 18, py + 10), (px + 18, py + 10), 4)
 
-    # Particles
+    # Particles (blocky)
     for p in particles:
-        alpha = int(255 * (p['life'] / 40))
-        color = (*p['color'][:3], alpha) if len(p['color']) == 3 else p['color']
-        s = pygame.Surface((8, 8), pygame.SRCALPHA)
-        pygame.draw.circle(s, p['color'], (4, 4), 4)
-        screen.blit(s, (p['x'] - 4, p['y'] - 4))
+        alpha = max(60, int(255 * (p['life'] / 30)))
+        color = p['color']
+        s = pygame.Surface((10, 10), pygame.SRCALPHA)
+        s.fill((*color, alpha))
+        screen.blit(s, (int(p['x']) - 5, int(p['y']) - 5))
 
     draw_hud()
 
